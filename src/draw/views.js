@@ -240,7 +240,10 @@ export function initViews() {
   els.forEach((el) => io.observe(el));
 
   let readySent = false;
+  let active = true; // something moved last frame
   sys.frame = (now) => {
+    // Idle: nothing scrolled, nothing drawing, no theme shift. Skip every layout read.
+    if (!sys.dirty && !active && Math.abs(sys.theme - sys.themeTarget) <= 0.002) return;
     let animating = false;
     if (Math.abs(sys.theme - sys.themeTarget) > 0.002) {
       sys.theme += (sys.themeTarget - sys.theme) * 0.06;
@@ -260,6 +263,7 @@ export function initViews() {
       if (v.busy(now)) animating = true;
       list.push([v, r]);
     }
+    active = animating;
     if (!sys.dirty && !animating) return;
     sys.dirty = false;
     renderer.setScissorTest(false);
@@ -278,6 +282,24 @@ export function initViews() {
       readySent = true;
       dispatchEvent(new Event('hero:ready'));
     }
+  };
+  // Upload every building's buffers to the GPU in quiet time (one per idle slot),
+  // so a drawing that scrolls into view for the first time never hitches.
+  sys.warm = () => {
+    const todo = [...new Set(sys.views.map((v) => v.scene))];
+    const cam = new THREE.PerspectiveCamera();
+    const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 60);
+    const step = () => {
+      const sc = todo.shift();
+      if (!sc) return;
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 1, 1);
+      renderer.setViewport(0, 0, 1, 1);
+      renderer.render(sc, cam);
+      sys.dirty = true; // the next real frame repaints over the 1px
+      idle(step);
+    };
+    idle(step);
   };
   sys.reveal = () => {
     sys.canReveal = true;
