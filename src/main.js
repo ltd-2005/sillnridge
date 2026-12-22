@@ -29,6 +29,13 @@ if (views) {
   else addEventListener('scroll', mark, { passive: true });
 }
 
+// photos fade in only once decoded, so nothing flashes half-drawn
+document.querySelectorAll('.pill img').forEach((im) => {
+  const ok = () => im.classList.add('ok');
+  if (im.complete && im.naturalWidth) ok();
+  else im.decode().then(ok, () => im.addEventListener('load', ok, { once: true }));
+});
+
 // ---------- live clock (Bath, Maine) ----------
 const clocks = document.querySelectorAll('[data-clock]');
 function tick() {
@@ -429,8 +436,12 @@ function footerReveal() {
   const sheet = ftr.querySelector('[data-sheet]');
   if (FOOTER_PHOTO) {
     const ph = ftr.querySelector('.ftr-photo');
-    ph.style.backgroundImage = `url(${FOOTER_PHOTO})`;
-    ph.classList.add('has-photo');
+    const img = new Image();
+    img.src = FOOTER_PHOTO;
+    img.decode().catch(() => {}).then(() => {
+      ph.style.backgroundImage = `url(${FOOTER_PHOTO})`;
+      ph.classList.add('has-photo');
+    });
   }
   const tl = gsap.timeline({ scrollTrigger: { trigger: ftr, start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
   tl.fromTo(sheet, { '--clip-y': '24%', '--clip-x': '30%', '--clip-r': '18px' }, { '--clip-y': '0%', '--clip-x': '0%', '--clip-r': '0px', ease: 'power2.inOut', duration: 1 }, 0)
