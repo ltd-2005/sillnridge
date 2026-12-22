@@ -49,7 +49,7 @@ const crop = (p) => (p.slot.startsWith('pill') ? 'A small rounded pill between m
 
 let md = `# Sill & Ridge image prompts (${PHOTOS.length} photos)
 
-Each prompt is self-contained: paste one prompt per image. Save each file under the exact name given (number first, then the slug) and send them back; I put them into their slots. Numbers follow the batches, so photos that must match have neighbouring numbers. Only the name matters: the site finds each file by its slot in `src/photos.js`.
+Each prompt is self-contained: paste one prompt per image. Save each file under the exact name given (number first, then the slug) and send them back; I put them into their slots. Numbers follow the batches, so photos that must match have neighbouring numbers. Only the name matters: the site finds each file by its slot in \`src/photos.js\`.
 
 ## Batches
 

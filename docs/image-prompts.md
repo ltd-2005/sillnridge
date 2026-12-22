@@ -1,6 +1,6 @@
 # Sill & Ridge image prompts (7 photos)
 
-Each prompt is self-contained: paste one prompt per image. Save each file under the exact name given (number first, then the slug) and send them back; I put them into their slots. Numbers follow the batches, so photos that must match have neighbouring numbers. The site ignores nothing else: it looks the file up by its slot.
+Each prompt is self-contained: paste one prompt per image. Save each file under the exact name given (number first, then the slug) and send them back; I put them into their slots. Numbers follow the batches, so photos that must match have neighbouring numbers. Only the name matters: the site finds each file by its slot in `src/photos.js`.
 
 ## Batches
 
@@ -21,7 +21,7 @@ Every image must fill the canvas to all four edges: no border, frame, mat, round
 
 ## People
 
-1 of 7 photos include a person (photo 1), seen from behind at a distance with no face visible. The pills never include people.
+1 of 7 photos includes a person (photo 1), seen from behind at a distance with no face visible. The pills never include people.
 
 **Shared style:** Documentary architectural photograph of an old Maine building, natural light, muted warm palette of weathered white paint, grey-green, faded barn red and granite grey with one clear cobalt-blue note where it fits (a door, a shutter, a painted sash), fine film grain, real materials with honest wear: flaking paint, wavy old glass, lichen on granite.
 
