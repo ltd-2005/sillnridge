@@ -128,7 +128,9 @@ document.querySelectorAll('.acc-head').forEach((h) => {
 });
 
 // ---------- everything that waits for the cover to lift ----------
-function start() {
+async function start() {
+  // split lines only with the real fonts in place, so breaks never change afterwards
+  await Promise.race([document.fonts.ready, wait(2500)]);
   root.classList.add('ready-text');
   views?.reveal();
   houseTypes();
@@ -139,8 +141,9 @@ function start() {
   stickySteps();
   slideshows();
   marquees();
+  darkSections();
   counters();
-  endExit();
+  footerReveal();
   ScrollTrigger.refresh();
 }
 
@@ -171,18 +174,93 @@ function heroIntro() {
   gsap.from('.hero-clock, .hero-side, .hero-note, .phero-meta, .phero-side', { opacity: 0, y: 14, duration: 0.9, ease: 'power3.out', stagger: 0.08, delay: 0.5 });
 }
 
-function textReveals() {
-  document.querySelectorAll('[data-lines]').forEach((el) => {
-    const s = SplitText.create(el, { type: 'lines', linesClass: 'sl-line' });
-    maskLines(s.lines);
-    gsap.from(s.lines, {
-      yPercent: 105,
-      duration: 0.9,
-      ease: 'power3.out',
-      stagger: 0.06,
-      scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-      onComplete: () => s.revert(),
+// Split into lines ourselves: every word keeps its own <b>/<strong>, so accent
+// words are in the same line and the same animation, coloured from frame one,
+// and the line breaks are exactly the browser's own.
+function splitLines(el) {
+  if (!el._src) el._src = el.innerHTML;
+  el.innerHTML = el._src;
+  const words = [];
+  const walk = (node, wrappers) => {
+    [...node.childNodes].forEach((n) => {
+      if (n.nodeType === 3) {
+        const parts = n.textContent.split(/(\s+)/);
+        const frag = document.createDocumentFragment();
+        parts.forEach((t) => {
+          if (!t) return;
+          if (/^\s+$/.test(t)) { frag.appendChild(document.createTextNode(' ')); return; }
+          let w = document.createElement('span');
+          w.className = 'sw';
+          w.textContent = t;
+          words.push({ el: w, wrappers });
+          frag.appendChild(w);
+        });
+        n.replaceWith(frag);
+      } else if (n.nodeType === 1 && n.tagName === 'BR') {
+        words.push({ br: true });
+      } else if (n.nodeType === 1) {
+        walk(n, [...wrappers, n.cloneNode(false)]);
+      }
     });
+  };
+  walk(el, []);
+  // group by line using each word's top
+  const lines = [];
+  let cur = null, lastTop = null;
+  words.forEach((w) => {
+    if (w.br) { cur = null; lastTop = null; return; }
+    const top = w.el.offsetTop;
+    if (cur === null || Math.abs(top - lastTop) > 2) { cur = []; lines.push(cur); lastTop = top; }
+    cur.push(w);
+  });
+  el.innerHTML = '';
+  const out = lines.map((ws) => {
+    const mask = document.createElement('span');
+    mask.className = 'sl-mask';
+    const line = document.createElement('span');
+    line.className = 'sl-line';
+    ws.forEach((w, i) => {
+      let node = document.createTextNode(w.el.textContent);
+      for (let k = w.wrappers.length - 1; k >= 0; k--) {
+        const wr = w.wrappers[k].cloneNode(false);
+        wr.appendChild(node);
+        node = wr;
+      }
+      line.appendChild(node);
+      if (i < ws.length - 1) line.appendChild(document.createTextNode(' '));
+    });
+    mask.appendChild(line);
+    el.appendChild(mask);
+    return line;
+  });
+  return out;
+}
+
+function textReveals() {
+  const els = [...document.querySelectorAll('[data-lines]')];
+  els.forEach((el) => {
+    const lines = splitLines(el);
+    el._w = el.offsetWidth;
+    gsap.set(lines, { yPercent: 105 });
+    ScrollTrigger.create({
+      trigger: el, start: 'top 88%', once: true,
+      onEnter: () => gsap.to(el.querySelectorAll('.sl-line'), {
+        yPercent: 0, duration: 0.9, ease: 'power3.out', stagger: 0.06,
+        onComplete: () => { el._done = true; el.querySelectorAll('.sl-mask').forEach((m) => m.classList.add('done')); },
+      }),
+    });
+  });
+  // re-split only when a block's width really changes; finished blocks stay put
+  let t;
+  addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => els.forEach((el) => {
+      if (el.offsetWidth === el._w) return;
+      el._w = el.offsetWidth;
+      const lines = splitLines(el);
+      if (el._done) el.querySelectorAll('.sl-mask').forEach((m) => m.classList.add('done'));
+      else gsap.set(lines, { yPercent: 105 });
+    }), 200);
   });
 }
 
@@ -227,10 +305,11 @@ function houseTypes() {
     const btns = [...sec.querySelectorAll('.type')];
     const view = sec.querySelector('.types-view [data-view]')?._view;
     let timer;
+    const descs = [...sec.querySelectorAll('.types-desc p')];
     const pick = (b) => {
       btns.forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b); });
+      descs.forEach((d) => d.classList.toggle('is-on', d.dataset.i === b.dataset.i));
       if (view) { view.setModel(b.dataset.model); view.setCam(b.dataset.cam); }
-      setTimeout(() => ScrollTrigger.refresh(), 650);
     };
     btns.forEach((b) => {
       // a short hover intent, so sweeping the pointer across the list doesn't flick through every drawing
@@ -269,6 +348,28 @@ function marquees() {
     const row = m.querySelector('.mq-row');
     const dir = m.hasAttribute('data-reverse') ? 1 : -1;
     let x = 0, boost = 0, w = row.offsetWidth, on = false;
+    const items = [...track.querySelectorAll('.mq-item')];
+    items.forEach((it, idx) => {
+      if (!it.classList.contains('mq-word')) return;
+      it.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const sp = it.firstElementChild;
+        const w0 = sp.offsetWidth;
+        it.classList.add('is-hot');
+        sp.style.transition = 'none';
+        const w1 = sp.offsetWidth; // width at the heavy weight
+        it.classList.remove('is-hot');
+        void sp.offsetWidth;
+        sp.style.transition = '';
+        requestAnimationFrame(() => it.classList.add('is-hot'));
+        const push = (w1 - w0) / 2 + 14; // equal on both sides
+        items.forEach((o, k) => { if (k !== idx) o.style.transform = `translate3d(${k < idx ? -push : push}px,0,0)`; });
+      });
+      it.addEventListener('pointerleave', () => {
+        it.classList.remove('is-hot');
+        items.forEach((o) => { o.style.transform = ''; });
+      });
+    });
     addEventListener('resize', () => { w = row.offsetWidth; });
     ScrollTrigger.create({ trigger: m, start: 'top bottom', end: 'bottom top', onToggle: (s) => { on = s.isActive; } });
     gsap.ticker.add((t, dt) => {
@@ -298,31 +399,85 @@ function counters() {
   });
 }
 
-// End of page: everything slides to its nearest edge, the wordmark stays.
-function endExit() {
-  const ftr = document.querySelector('[data-footer]');
-  if (!ftr) return;
-  const els = [...ftr.querySelectorAll('[data-exit]'), document.querySelector('.hdr')];
-  const tl = gsap.timeline({ scrollTrigger: { trigger: ftr, start: 'top 30%', end: 'bottom bottom', scrub: 0.6, invalidateOnRefresh: true } });
-  els.forEach((el, i) => {
-    tl.to(el, {
-      x: () => edge(el, ftr).x,
-      y: () => edge(el, ftr).y,
-      ease: 'power2.in',
-      duration: 1,
-    }, i * 0.04);
+
+// Dark sections: while one is on screen the whole page shifts to night colours.
+function darkSections() {
+  const secs = [...document.querySelectorAll('[data-dark]')];
+  const state = new Set();
+  const apply = () => {
+    const dark = state.size > 0;
+    root.classList.toggle('is-dark', dark);
+    if (views) { views.themeTarget = dark ? 1 : 0; views.dirty = true; }
+  };
+  secs.forEach((sec) => {
+    const isFooter = sec.hasAttribute('data-footer');
+    ScrollTrigger.create({
+      trigger: sec,
+      start: isFooter ? 'top 70%' : 'top 55%',
+      end: isFooter ? 'bottom top' : 'bottom 45%',
+      onToggle: (st) => { st.isActive ? state.add(sec) : state.delete(sec); apply(); },
+    });
   });
 }
-function edge(el, ftr) {
-  const r = el.getBoundingClientRect();
-  if (el.classList.contains('hdr')) return { x: 0, y: -r.height - 2 };
-  const fr = ftr.getBoundingClientRect();
-  const endTop = r.top - fr.top + innerHeight - fr.height; // where it sits at the very bottom
-  const vw = innerWidth;
-  const cx = r.left + r.width / 2;
-  const dl = cx, dr = vw - cx;
-  // footer blocks sit near the top of the final screen: go up unless clearly on a side
-  const sideDist = Math.min(dl, dr);
-  if (sideDist < vw * 0.22) return dl < dr ? { x: -(r.right + 40), y: 0 } : { x: vw - r.left + 40, y: 0 };
-  return { x: 0, y: -(endTop + r.height + 40) };
+
+// Footer: the drawing sheet opens like a window, and the wordmark parts.
+const FOOTER_PHOTO = ''; // e.g. 'images/footer-01.jpg' once the photo exists
+function footerReveal() {
+  const ftr = document.querySelector('[data-footer]');
+  if (!ftr) return;
+  const sheet = ftr.querySelector('[data-sheet]');
+  if (FOOTER_PHOTO) {
+    const ph = ftr.querySelector('.ftr-photo');
+    ph.style.backgroundImage = `url(${FOOTER_PHOTO})`;
+    ph.classList.add('has-photo');
+  }
+  const tl = gsap.timeline({ scrollTrigger: { trigger: ftr, start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
+  tl.fromTo(sheet, { '--clip-y': '24%', '--clip-x': '30%', '--clip-r': '18px' }, { '--clip-y': '0%', '--clip-x': '0%', '--clip-r': '0px', ease: 'power2.inOut', duration: 1 }, 0)
+    .fromTo(ftr.querySelector('.fw-1'), { xPercent: -40 }, { xPercent: 0, ease: 'power3.out', duration: 1 }, 0)
+    .fromTo(ftr.querySelector('.fw-2'), { xPercent: 40 }, { xPercent: 0, ease: 'power3.out', duration: 1 }, 0)
+    .fromTo(ftr.querySelectorAll('.ftr-line, .ftr-cta, .ftr-block, .ftr-links'), { opacity: 0, y: 30 }, { opacity: 1, y: 0, stagger: 0.08, ease: 'power2.out', duration: 0.5 }, 0.45);
 }
+
+// Custom scrollbar: never disappears (menus, accordions, page transitions), so nothing ever shifts.
+function scrollbar() {
+  const bar = document.createElement('div');
+  bar.className = 'sbar';
+  bar.setAttribute('aria-hidden', 'true');
+  bar.innerHTML = '<div class="sbar-thumb"></div>';
+  document.body.appendChild(bar);
+  const thumb = bar.firstChild;
+  let H = 1, vh = 1, th = 40;
+  const measure = () => {
+    H = document.documentElement.scrollHeight; vh = innerHeight;
+    th = Math.max(36, (vh / H) * vh);
+    thumb.style.height = th + 'px';
+    place();
+  };
+  const place = () => {
+    const y = lenis ? lenis.animatedScroll : scrollY;
+    const max = Math.max(1, H - vh);
+    thumb.style.transform = `translate3d(0,${((y / max) * (vh - th)).toFixed(1)}px,0)`;
+  };
+  new ResizeObserver(measure).observe(document.body);
+  addEventListener('resize', measure);
+  if (lenis) lenis.on('scroll', place); else addEventListener('scroll', place, { passive: true });
+  measure();
+  let drag = null;
+  const to = (clientY, smooth) => {
+    const max = H - vh;
+    const y = Math.min(max, Math.max(0, ((clientY - th / 2) / (vh - th)) * max));
+    if (lenis) lenis.scrollTo(y, { immediate: !smooth, force: true }); else scrollTo(0, y);
+  };
+  bar.addEventListener('pointerdown', (e) => {
+    const r = thumb.getBoundingClientRect();
+    drag = e.clientY >= r.top && e.clientY <= r.bottom ? e.clientY - r.top - th / 2 : 0;
+    if (!drag) to(e.clientY, true);
+    bar.classList.add('drag');
+    bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener('pointermove', (e) => { if (drag !== null) to(e.clientY - drag, false); });
+  const end = () => { drag = null; bar.classList.remove('drag'); };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+}
+scrollbar();

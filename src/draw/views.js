@@ -6,6 +6,7 @@ import * as M from './models.js';
 import { CAMS, FRAME } from './cams.js';
 
 const BLUE = new THREE.Color('#0031f5');
+const NIGHT = new THREE.Color('#aab9ff');
 const builders = { farm: M.farm, cape: M.cape, federal: M.federal, lighthouse: M.lighthouse, meetinghouse: M.meetinghouse, mill: M.mill, queen: M.queenAnne };
 const geoCache = new Map();
 
@@ -50,9 +51,10 @@ class View {
     this.draw = 0; // 0..1 how much of the drawing is drawn
     this.drawing = false;
     this.seen = false;
-    this.fill = new THREE.Color(el.dataset.fill || '#fcfcfc');
-    this.lineMat = new THREE.ShaderMaterial({ vertexShader: lineVS, fragmentShader: lineFS, uniforms: { uColor: { value: BLUE }, uDraw: { value: 0 } } });
-    this.fillMat = new THREE.MeshBasicMaterial({ color: this.fill, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.lineMat = new THREE.ShaderMaterial({ vertexShader: lineVS, fragmentShader: lineFS, uniforms: { uColor: { value: sys.lineColor }, uDraw: { value: 0 } } });
+    // fills only write depth (hidden-line removal), so the paper texture shows through the buildings
+    this.fillMat = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.spin = el.dataset.spin ? parseFloat(el.dataset.spin) : 0;
     this.mount(el.dataset.model);
   }
 
@@ -80,8 +82,11 @@ class View {
     this.model = name;
     this.scene.clear();
     const g = geometryFor(name);
-    this.scene.add(new THREE.Mesh(g.fills, this.fillMat));
-    this.scene.add(new THREE.LineSegments(g.lines, this.lineMat));
+    const fill = new THREE.Mesh(g.fills, this.fillMat);
+    const lines = new THREE.LineSegments(g.lines, this.lineMat);
+    fill.renderOrder = 0; // depth first, then the lines test against it
+    lines.renderOrder = 1;
+    this.scene.add(fill, lines);
     this.sys.dirty = true;
   }
 
@@ -105,7 +110,7 @@ class View {
   }
 
   busy(now) {
-    return this.drawing || (this.camFrom && now - this.camT0 < CAM_GLIDE * 1000);
+    return this.drawing || this.spin || (this.camFrom && now - this.camT0 < CAM_GLIDE * 1000);
   }
 
   progress(rect, vh) {
@@ -146,6 +151,7 @@ class View {
       if (g >= 1) this.camFrom = null;
       else k = mixK(this.camFrom, k, g * g * g * (g * (g * 6 - 15) + 10));
     }
+    if (this.spin) k = { ...k, az: k.az + (now / 1000) * this.spin };
     this.last = k;
     const az = (k.az * Math.PI) / 180, el = (k.el * Math.PI) / 180;
     this.camera.position.set(k.t[0] + Math.sin(az) * Math.cos(el) * k.r, k.t[1] + Math.sin(el) * k.r, k.t[2] + Math.cos(az) * Math.cos(el) * k.r);
@@ -203,7 +209,7 @@ export function initViews() {
   canvas.className = 'gl';
   document.body.appendChild(canvas);
 
-  const sys = { dirty: true, views: [], canReveal: false };
+  const sys = { dirty: true, views: [], canReveal: false, lineColor: BLUE.clone(), theme: 0, themeTarget: 0 };
   sys.views = els.map((el) => {
     const v = new View(el, sys);
     el._view = v;
@@ -236,6 +242,11 @@ export function initViews() {
   let readySent = false;
   sys.frame = (now) => {
     let animating = false;
+    if (Math.abs(sys.theme - sys.themeTarget) > 0.002) {
+      sys.theme += (sys.themeTarget - sys.theme) * 0.06;
+      sys.lineColor.copy(BLUE).lerp(NIGHT, sys.theme);
+      sys.dirty = true;
+    }
     const vh = innerHeight;
     const list = [];
     for (const v of sys.views) {
