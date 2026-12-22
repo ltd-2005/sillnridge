@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { initViews } from './draw/views.js';
+import { photoFor } from './photos.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 gsap.config({ force3D: 'auto' });
@@ -421,7 +422,7 @@ function darkSections() {
 }
 
 // Footer: the drawing sheet opens like a window, and the wordmark parts.
-const FOOTER_PHOTO = ''; // e.g. 'images/footer-01.jpg' once the photo exists
+const FOOTER_PHOTO = photoFor('footer') ? `images/${photoFor('footer').file}` : ''; // set ready in src/photos.js
 function footerReveal() {
   const ftr = document.querySelector('[data-footer]');
   if (!ftr) return;

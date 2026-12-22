@@ -1,4 +1,5 @@
 // HTML building blocks shared by every page.
+import { photoFor } from '../src/photos.js';
 export const NAV = [
   ['story.html', 'Studio'],
   ['method.html', 'Method'],
@@ -71,14 +72,14 @@ const PILL = {
   mill: '<path d="M4 34V16h22v18M26 34V22h10v12M8 20h3v3H8zM14 20h3v3h-3zM20 20h3v3h-3zM8 27h3v3H8zM14 27h3v3h-3zM20 27h3v3h-3zM31 22V4h3v18"/>',
   window: '<path d="M12 4h16v30H12zM12 19h16M20 4v30M12 11.5h16M12 26.5h16M9 34h22"/>',
 };
-// Photo pills: each slot has a stand-in line drawing until its photo is added to
-// PILL_PHOTOS (file in public/images/). Prompts: docs/image-prompts.md
-export const PILL_PHOTOS = {};
+// Photo pills: each slot shows a stand-in line drawing until its photo is marked
+// ready in src/photos.js (file in public/images/). Prompts: docs/image-prompts.md
 const PILL_SLOTS = ['gable', 'window', 'barn', 'light', 'steeple', 'mill'];
 export const pill = (k, n) => {
-  const file = PILL_PHOTOS[n];
-  const inner = file ? `<img src="images/${file}" alt="" loading="lazy" decoding="async">` : `<svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg>`;
-  return `<span class="pill mq-item${file ? ' has-photo' : ''}" data-slot="pill-${String(n).padStart(2, '0')}" aria-hidden="true">${inner}</span>`;
+  const slot = `pill-${String(n).padStart(2, '0')}`;
+  const ph = photoFor(slot);
+  const inner = ph ? `<img src="images/${ph.file}" alt="" loading="lazy" decoding="async">` : `<svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg>`;
+  return `<span class="pill mq-item${ph ? ' has-photo' : ''}" data-slot="${slot}" aria-hidden="true">${inner}</span>`;
 };
 
 export function marquee(items, { reverse = false, size = '', offset = 0 } = {}) {
