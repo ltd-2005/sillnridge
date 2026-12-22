@@ -6,7 +6,8 @@
     "dev": "node scripts/pages.mjs && vite",
     "build": "node scripts/pages.mjs && vite build",
     "preview": "vite preview",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "prompts": "node scripts/prompts.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
