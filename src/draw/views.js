@@ -1,0 +1,223 @@
+// One WebGL renderer, one fixed canvas, many "views": each [data-view]
+// element gets its own scene and camera, drawn into its rectangle with a
+// scissor. Rendering happens only when something changed.
+import * as THREE from 'three';
+import * as M from './models.js';
+import { CAMS, FRAME } from './cams.js';
+
+const BLUE = new THREE.Color('#0031f5');
+const builders = { farm: M.farm, cape: M.cape, federal: M.federal, lighthouse: M.lighthouse, meetinghouse: M.meetinghouse, mill: M.mill, queen: M.queenAnne };
+const geoCache = new Map();
+
+function geometryFor(name) {
+  if (geoCache.has(name)) return geoCache.get(name);
+  const D = builders[name]();
+  // Lines: sort by height so the drawing builds from the sill up.
+  const n = D.L.length / 6;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  const key = (i) => Math.min(D.L[i * 6 + 1], D.L[i * 6 + 4]) + 0.002 * (D.L[i * 6] + D.L[i * 6 + 2]);
+  idx.sort((a, b) => key(a) - key(b));
+  const pos = new Float32Array(n * 6), ord = new Float32Array(n * 2);
+  idx.forEach((s, k) => {
+    for (let j = 0; j < 6; j++) pos[k * 6 + j] = D.L[s * 6 + j];
+    ord[k * 2] = ord[k * 2 + 1] = k / n;
+  });
+  const lines = new THREE.BufferGeometry();
+  lines.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  lines.setAttribute('order', new THREE.BufferAttribute(ord, 1));
+  const fills = new THREE.BufferGeometry();
+  fills.setAttribute('position', new THREE.BufferAttribute(new Float32Array(D.T), 3));
+  lines.computeBoundingSphere();
+  const g = { lines, fills, segs: n };
+  geoCache.set(name, g);
+  return g;
+}
+
+const lineVS = `
+attribute float order; varying float vO;
+void main(){ vO = order; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const lineFS = `
+uniform vec3 uColor; uniform float uDraw; varying float vO;
+void main(){ if (vO > uDraw) discard; gl_FragColor = vec4(uColor, 1.0); }`;
+
+class View {
+  constructor(el, sys) {
+    this.el = el;
+    this.sys = sys;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+    this.camName = el.dataset.cam;
+    this.draw = 0; // 0..1 how much of the drawing is drawn
+    this.drawing = false;
+    this.seen = false;
+    this.fill = new THREE.Color(el.dataset.fill || '#fcfcfc');
+    this.lineMat = new THREE.ShaderMaterial({ vertexShader: lineVS, fragmentShader: lineFS, uniforms: { uColor: { value: BLUE }, uDraw: { value: 0 } } });
+    this.fillMat = new THREE.MeshBasicMaterial({ color: this.fill, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    this.setModel(el.dataset.model, false);
+  }
+
+  setModel(name, redraw = true) {
+    if (name === this.model) return;
+    this.model = name;
+    this.scene.clear();
+    const g = geometryFor(name);
+    this.scene.add(new THREE.Mesh(g.fills, this.fillMat));
+    this.scene.add(new THREE.LineSegments(g.lines, this.lineMat));
+    if (redraw && this.seen) this.startDraw(1.3);
+    this.sys.dirty = true;
+  }
+
+  setCam(name) {
+    this.camName = name;
+    this.sys.dirty = true;
+  }
+
+  startDraw(dur = 2.4) {
+    this.draw = 0;
+    this.dur = dur;
+    this.t0 = performance.now();
+    this.drawing = true;
+  }
+
+  progress(rect, vh) {
+    const track = this.el.closest('[data-track]');
+    if (track) {
+      const r = track.getBoundingClientRect();
+      return clamp(-r.top / Math.max(1, r.height - vh), 0, 1);
+    }
+    if (this.el.dataset.progress === 'top') return clamp(-rect.top / Math.max(1, rect.height), 0, 1);
+    return clamp((vh - rect.top) / (vh + rect.height), 0, 1);
+  }
+
+  update(rect, vh, now) {
+    if (this.drawing) {
+      const t = clamp((now - this.t0) / (this.dur * 1000), 0, 1);
+      this.draw = 1 - Math.pow(1 - t, 3);
+      if (t >= 1) this.drawing = false;
+    }
+    this.lineMat.uniforms.uDraw.value = this.draw * 1.001;
+    const p = this.progress(rect, vh);
+    const keys = CAMS[this.camName] || CAMS.default;
+    let k = sample(keys, p);
+    if (this.camName === 'card' && FRAME[this.model]) {
+      const f = FRAME[this.model];
+      k = { ...k, t: f.t, r: f.r * (k.r / 50) };
+    }
+    const az = (k.az * Math.PI) / 180, el = (k.el * Math.PI) / 180;
+    this.camera.position.set(k.t[0] + Math.sin(az) * Math.cos(el) * k.r, k.t[1] + Math.sin(el) * k.r, k.t[2] + Math.cos(az) * Math.cos(el) * k.r);
+    this.camera.lookAt(k.t[0], k.t[1], k.t[2]);
+    this.camera.fov = k.fov ?? 30;
+    // optional screen-space shift so the subject can sit off centre
+    const w = rect.width, h = rect.height;
+    this.camera.aspect = w / h;
+    if (k.sx || k.sy) this.camera.setViewOffset(w, h, (k.sx || 0) * w, (k.sy || 0) * h, w, h);
+    else this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+  }
+}
+
+function clamp(v, a, b) {
+  return Math.min(b, Math.max(a, v));
+}
+const ease = (t) => t * t * (3 - 2 * t);
+function sample(keys, p) {
+  if (p <= keys[0].p) return keys[0];
+  for (let i = 1; i < keys.length; i++) {
+    if (p <= keys[i].p) {
+      const a = keys[i - 1], b = keys[i];
+      const t = ease((p - a.p) / (b.p - a.p));
+      const L = (x, y) => (x ?? 0) + ((y ?? 0) - (x ?? 0)) * t;
+      return { t: [L(a.t[0], b.t[0]), L(a.t[1], b.t[1]), L(a.t[2], b.t[2])], r: L(a.r, b.r), az: L(a.az, b.az), el: L(a.el, b.el), fov: L(a.fov ?? 30, b.fov ?? 30), sx: L(a.sx, b.sx), sy: L(a.sy, b.sy) };
+    }
+  }
+  return keys[keys.length - 1];
+}
+
+export function initViews() {
+  const els = [...document.querySelectorAll('[data-view]')];
+  if (!els.length) return null;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    document.documentElement.classList.add('no-gl');
+    return null;
+  }
+  const cap = matchMedia('(pointer: coarse)').matches ? 2 : 1.75;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, cap));
+  renderer.setClearColor(0x000000, 0);
+  const canvas = renderer.domElement;
+  canvas.className = 'gl';
+  document.body.appendChild(canvas);
+
+  const sys = { dirty: true, views: [], canReveal: false };
+  sys.views = els.map((el) => {
+    const v = new View(el, sys);
+    el._view = v;
+    return v;
+  });
+
+  let W = 0, H = 0;
+  const size = () => {
+    // size once per real viewport change (not on mobile URL-bar jitter)
+    const w = innerWidth, h = Math.max(innerHeight, document.documentElement.clientHeight);
+    if (w === W && Math.abs(h - H) < 120 && W) return;
+    W = w;
+    H = h + (matchMedia('(pointer: coarse)').matches ? 120 : 0);
+    renderer.setSize(W, H);
+    sys.dirty = true;
+  };
+  size();
+  addEventListener('resize', size);
+
+  // reveal: start drawing a view the first time it is well inside the screen
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const v = e.target._view;
+      v.visible = e.isIntersecting;
+      if (e.isIntersecting) sys.dirty = true;
+    }
+  }, { rootMargin: '10% 0px' });
+  els.forEach((el) => io.observe(el));
+
+  let readySent = false;
+  sys.frame = (now) => {
+    let animating = false;
+    const vh = innerHeight;
+    const list = [];
+    for (const v of sys.views) {
+      if (!v.visible) continue;
+      const r = v.el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > vh || r.width < 2) continue;
+      if (!v.seen && sys.canReveal && r.top < vh * 0.82) {
+        v.seen = true;
+        v.startDraw(v.el.dataset.hero ? 3.2 : 2.4);
+      }
+      if (v.drawing) animating = true;
+      list.push([v, r]);
+    }
+    if (!sys.dirty && !animating) return;
+    sys.dirty = false;
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    for (const [v, r] of list) {
+      v.update(r, vh, now);
+      const x = Math.max(0, r.left), y = Math.max(0, r.top);
+      const w = Math.min(W, r.right) - x, h = Math.min(vh, r.bottom) - y;
+      if (w <= 0 || h <= 0) continue;
+      renderer.setScissor(x, H - y - h, w, h);
+      renderer.setViewport(r.left, H - r.bottom, r.width, r.height);
+      renderer.render(v.scene, v.camera);
+    }
+    if (!readySent) {
+      readySent = true;
+      dispatchEvent(new Event('hero:ready'));
+    }
+  };
+  sys.reveal = () => {
+    sys.canReveal = true;
+    sys.dirty = true;
+  };
+  return sys;
+}
