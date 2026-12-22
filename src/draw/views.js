@@ -53,30 +53,59 @@ class View {
     this.fill = new THREE.Color(el.dataset.fill || '#fcfcfc');
     this.lineMat = new THREE.ShaderMaterial({ vertexShader: lineVS, fragmentShader: lineFS, uniforms: { uColor: { value: BLUE }, uDraw: { value: 0 } } });
     this.fillMat = new THREE.MeshBasicMaterial({ color: this.fill, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    this.setModel(el.dataset.model, false);
+    this.mount(el.dataset.model);
   }
 
+  // Swap the building. If the drawing is already on screen, the old one is
+  // erased from the top down, then the new one draws in from the sill up.
   setModel(name, redraw = true) {
-    if (name === this.model) return;
+    if (name === (this.pending ?? this.model)) return;
+    if (!redraw || !this.seen) {
+      this.pending = null;
+      this.mount(name);
+      return;
+    }
+    this.pending = name;
+    if (this.phase !== 'erase') {
+      this.phase = 'erase';
+      this.eraseFrom = this.draw;
+      this.t0 = performance.now();
+      this.dur = 0.75 * Math.max(0.3, this.draw);
+      this.drawing = true;
+    }
+    this.sys.dirty = true;
+  }
+
+  mount(name) {
     this.model = name;
     this.scene.clear();
     const g = geometryFor(name);
     this.scene.add(new THREE.Mesh(g.fills, this.fillMat));
     this.scene.add(new THREE.LineSegments(g.lines, this.lineMat));
-    if (redraw && this.seen) this.startDraw(1.3);
     this.sys.dirty = true;
   }
 
+  // Cameras glide from where they are to the new path instead of jumping.
   setCam(name) {
+    if (name === this.camName) return;
+    if (this.last) {
+      this.camFrom = this.last;
+      this.camT0 = performance.now();
+    }
     this.camName = name;
     this.sys.dirty = true;
   }
 
   startDraw(dur = 2.4) {
+    this.phase = 'draw';
     this.draw = 0;
     this.dur = dur;
     this.t0 = performance.now();
     this.drawing = true;
+  }
+
+  busy(now) {
+    return this.drawing || (this.camFrom && now - this.camT0 < CAM_GLIDE * 1000);
   }
 
   progress(rect, vh) {
@@ -92,8 +121,17 @@ class View {
   update(rect, vh, now) {
     if (this.drawing) {
       const t = clamp((now - this.t0) / (this.dur * 1000), 0, 1);
-      this.draw = 1 - Math.pow(1 - t, 3);
-      if (t >= 1) this.drawing = false;
+      if (this.phase === 'erase') {
+        this.draw = this.eraseFrom * (1 - t * t);
+        if (t >= 1) {
+          this.mount(this.pending);
+          this.pending = null;
+          this.startDraw(2.6);
+        }
+      } else {
+        this.draw = 1 - Math.pow(1 - t, 3);
+        if (t >= 1) this.drawing = false;
+      }
     }
     this.lineMat.uniforms.uDraw.value = this.draw * 1.001;
     const p = this.progress(rect, vh);
@@ -103,6 +141,12 @@ class View {
       const f = FRAME[this.model];
       k = { ...k, t: f.t, r: f.r * (k.r / 50) };
     }
+    if (this.camFrom) {
+      const g = clamp((now - this.camT0) / (CAM_GLIDE * 1000), 0, 1);
+      if (g >= 1) this.camFrom = null;
+      else k = mixK(this.camFrom, k, g * g * g * (g * (g * 6 - 15) + 10));
+    }
+    this.last = k;
     const az = (k.az * Math.PI) / 180, el = (k.el * Math.PI) / 180;
     this.camera.position.set(k.t[0] + Math.sin(az) * Math.cos(el) * k.r, k.t[1] + Math.sin(el) * k.r, k.t[2] + Math.cos(az) * Math.cos(el) * k.r);
     this.camera.lookAt(k.t[0], k.t[1], k.t[2]);
@@ -114,6 +158,15 @@ class View {
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
+}
+
+const CAM_GLIDE = 1.8;
+function mixK(a, b, t) {
+  const L = (x, y) => (x ?? 0) + ((y ?? 0) - (x ?? 0)) * t;
+  let daz = (b.az - a.az) % 360;
+  if (daz > 180) daz -= 360;
+  if (daz < -180) daz += 360;
+  return { t: [L(a.t[0], b.t[0]), L(a.t[1], b.t[1]), L(a.t[2], b.t[2])], r: L(a.r, b.r), az: a.az + daz * t, el: L(a.el, b.el), fov: L(a.fov ?? 30, b.fov ?? 30), sx: L(a.sx, b.sx), sy: L(a.sy, b.sy) };
 }
 
 function clamp(v, a, b) {
@@ -193,7 +246,7 @@ export function initViews() {
         v.seen = true;
         v.startDraw(v.el.dataset.hero ? 3.2 : 2.4);
       }
-      if (v.drawing) animating = true;
+      if (v.busy(now)) animating = true;
       list.push([v, r]);
     }
     if (!sys.dirty && !animating) return;

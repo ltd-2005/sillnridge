@@ -21,7 +21,7 @@ function pageHero({ title, side, model, cam, index }) {
   return `<section class="phero">
   ${view(model, cam, { cls: 'phero-view', hero: true, progress: 'top' })}
   <div class="phero-in">
-    <div class="phero-meta">${cap(index)}${cap('<span data-clock>8:00AM</span> BATH, ME')}</div>
+    <div class="phero-meta">${cap('<span data-clock>8:00AM</span><br>BATH, ME')}</div>
     <h1 class="phero-title" data-chars>${lines(title)}</h1>
     <div class="phero-side">${cap(side)}</div>
   </div>
@@ -29,7 +29,6 @@ function pageHero({ title, side, model, cam, index }) {
 }
 
 const statement = (label, text, extra = '') => `<section class="statement">
-  <div class="st-label">${cap(label)}</div>
   <p class="st-text" data-lines>${text}</p>
   ${extra ? `<div class="st-extra">${extra}</div>` : ''}
 </section>`;
@@ -67,6 +66,30 @@ function sticky({ items, model, cam, side = 'left', panel = false, title = '' })
 </section>`;
 }
 
+const TYPES = [
+  { model: 'farm', cam: 'farmWide', t: 'Connected farms', meta: '1780 to 1900', d: 'Big house, little house, back house, barn. We restore the whole chain, joint by joint, so the roofs shed water toward the yard and not into each other.' },
+  { model: 'cape', cam: 'capeFront', t: 'Cape Cod cottages', meta: '1720 to 1850', d: 'One and a half storeys around a central chimney. Low, tight and often hiding original clapboards under later siding.' },
+  { model: 'federal', cam: 'federalFront', t: 'Federal captains&rsquo; houses', meta: '1790 to 1830', d: 'Hip roofs, widow&rsquo;s walks, fanlights and four chimneys. Built with ship money and ship carpenters, repaired the same way.' },
+  { model: 'queen', cam: 'queen', t: 'Queen Anne cottages', meta: '1880 to 1910', d: 'Turrets, porches and fishscale shingles on the summer coast. Every piece of trim is different, so every piece is drawn.' },
+  { model: 'meetinghouse', cam: 'meeting', t: 'Meetinghouses and churches', meta: '1770 to 1860', d: 'Tall windows, timber trusses and steeples that lean. We repair the frame first and the spire last.' },
+  { model: 'lighthouse', cam: 'lighthouse', t: 'Light stations', meta: '1820 to 1900', d: 'Tower, keeper&rsquo;s house, oil house and bell house: granite, brick, iron and clapboard on one exposed ledge.' },
+  { model: 'mill', cam: 'mill', t: 'Mills and town complexes', meta: '1830 to 1920', d: 'Brick mills and civic blocks, where one plan has to cover a dozen trades and a hundred years of changes.' },
+];
+
+// One fixed drawing on the left, house types on the right; hover switches the drawing.
+const houseTypes = (title) => `<section class="types" data-types>
+  <div class="types-pin"><div class="types-view">${view(TYPES[0].model, TYPES[0].cam)}</div></div>
+  <div class="types-list">
+    <h2 class="h2 types-title" data-lines>${title}</h2>
+    <ul role="list">
+      ${TYPES.map((it, i) => `<li><button type="button" class="type${i === 0 ? ' is-on' : ''}" data-model="${it.model}" data-cam="${it.cam}" aria-pressed="${i === 0}">
+        <span class="num">${String(i + 1).padStart(2, '0')}</span><span class="type-t">${it.t}</span><span class="type-meta">${it.meta}</span>
+        <span class="type-d"><span class="body">${it.d}</span></span>
+      </button></li>`).join('')}
+    </ul>
+  </div>
+</section>`;
+
 const stats = (items) => `<section class="stats">
   ${items.map(([n, l]) => `<div class="stat" data-rise><p class="stat-n" data-count="${n}">${n}</p>${cap(l)}</div>`).join('')}
 </section>`;
@@ -86,7 +109,7 @@ function slideshow(title, slides) {
       ${slides.map((s, i) => `<button class="tab${i === 0 ? ' is-on' : ''}" role="tab" aria-selected="${i === 0}" data-i="${i}" data-model="${s.model}" data-cam="${s.cam}"><span class="tab-n">0${i + 1}</span><span class="tab-t">${s.t}</span><span class="tab-bar"><i></i></span></button>`).join('')}
     </div>
     <div class="slides-copy">
-      ${slides.map((s, i) => `<div class="slide-copy${i === 0 ? ' is-on' : ''}" data-i="${i}">${cap(s.place)}<p class="body">${s.d}</p><a class="link" href="${s.href || 'project.html'}">Read the project <span aria-hidden="true">&rarr;</span></a></div>`).join('')}
+      ${slides.map((s, i) => `<div class="slide-copy${i === 0 ? ' is-on' : ''}" data-i="${i}"><p class="body">${s.d}</p>${cap(s.place)}<a class="link" href="${s.href || 'project.html'}">Read the project <span aria-hidden="true">&rarr;</span></a></div>`).join('')}
     </div>
   </div>
   <div class="slides-frame">${view(slides[0].model, slides[0].cam, { cls: 'slides-view' })}</div>
@@ -114,7 +137,6 @@ const accordion = (title, items, open = 0) => `<section class="acc-wrap">
 
 const split = (label, title, paras, model, cam, flip = false) => `<section class="split${flip ? ' flip' : ''}">
   <div class="split-text">
-    ${cap(label)}
     <h2 class="h2" data-lines>${title}</h2>
     ${paras.map((p) => `<p class="body" data-lines>${p}</p>`).join('')}
   </div>
@@ -152,14 +174,7 @@ pages['index.html'] = {
       { icon: 'key', t: 'Keep', d: 'A yearly walk-round for every house we restore. Small fixes now, so the next big job is decades away instead of years.', href: 'preservation.html', link: 'Why we keep' },
     ]),
     centerTitle('Built for houses that<br>outlived their builders', 'cape', 'capeFront', 'Capes, Federals, Greek Revivals, Queen Annes. If it was built in Maine before 1930, we have probably opened one up.'),
-    sticky({
-      model: 'farm', cam: 'farmWalk',
-      items: [
-        { icon: 'house', t: 'Farmhouses and connected barns', d: 'Big house, little house, back house, barn. We restore the whole chain, joint by joint, so the roofs shed water toward the yard and not into each other.', model: 'farm', cam: 'farmWalk' },
-        { icon: 'window', t: 'Coastal captains&rsquo; houses', d: 'Hip roofs, widow&rsquo;s walks, fanlights and four chimneys. Built with ship money and ship carpenters, repaired the same way.', model: 'federal', cam: 'federalFront' },
-        { icon: 'ledger', t: 'Mills and town complexes', d: 'Brick mills, meetinghouses and civic buildings, where one plan has to cover a dozen trades and a hundred years of changes.', model: 'mill', cam: 'mill' },
-      ],
-    }),
+    houseTypes('Seven kinds of<br>old building'),
     marquee(['Sills', 'Sash', 'Clapboard', 'Slate', 'Lime plaster', 'Chimneys', 'Timber frames', 'Cupolas']),
     sticky({
       panel: true, side: 'right', model: 'lighthouse', cam: 'lighthouse',
@@ -249,7 +264,7 @@ pages['project.html'] = {
   body: [
     pageHero({ index: '04 / Project', title: ['Captain', 'Hale House'], side: 'Wiscasset, Lincoln County. Built 1807, restored 2023 to 2024', model: 'federal', cam: 'federalFront' }),
     `<section class="facts">
-      ${[['Built', '1807 by shipwright Elias Hale'], ['Style', 'Federal, hip roof, five bays'], ['Scope', 'Full restoration, 14 months'], ['Kept', '94% of original fabric'], ['Sash', '41 of 48 saved'], ['Crew', '9 joiners, 2 masons, 3 painters']].map(([k, v]) => `<div class="fact" data-rise>${cap(k)}<p class="h4">${v}</p></div>`).join('')}
+      ${[['Built', '1807 by shipwright Elias Hale'], ['Style', 'Federal, hip roof, five bays'], ['Scope', 'Full restoration, 14 months'], ['Kept', '94% of original fabric'], ['Sash', '41 of 48 saved'], ['Crew', '9 joiners, 2 masons, 3 painters']].map(([k, v]) => `<div class="fact" data-rise><p class="h4">${v}</p>${cap(k)}</div>`).join('')}
     </section>`,
     statement('The problem', 'The house had sunk <b>9 cm at the north-east corner</b>. A 1950s porch had trapped water against the sills for seventy years, and the portico columns were carrying the roof of the porch instead of their own.'),
     split('Chapter 1', 'The doorway', ['The fanlight and its leaded tracery were intact under five layers of paint. We stripped them by hand, re-leaded two cracked spokes and set new crown glass in three panes.', 'The pilasters were rebuilt from the plinth up in white pine, using the one surviving capital as a pattern.'], 'federal', 'federalDoor'),
@@ -274,6 +289,7 @@ pages['services.html'] = {
       { t: 'Paint and colour', meta: 'Finishes', d: 'Paint archaeology to find the first colours, then linseed paint that breathes and wears evenly.' },
       { t: 'Yearly care', meta: 'From $640 a year', d: 'One visit each autumn for every house we have restored, with small repairs done on the day.' },
     ], 0),
+    houseTypes('Houses we<br>work on'),
     marquee(['White oak', 'Old-growth pine', 'Linseed paint', 'Crown glass', 'Lime', 'Cedar']),
     split('Materials', 'We use what the house used', ['Modern materials are often the reason old houses fail. Cement mortar cracks soft brick. Plastic paint traps water in clapboards. Vinyl hides rot until it is structural.', 'So we work in lime, linseed and wood, and we keep a salvage barn in Dresden with forty years of old-growth stock.'], 'cape', 'capeClose'),
     cta('Not sure what<br>you need?', 'Most people do not. That is what the walk-round is for.', 'federal', 'federalDoor'),
@@ -356,7 +372,7 @@ pages['regions.html'] = {
         ['Biddeford', 'Southern workshop', '40 Main Street, Biddeford 04005', 'York, Oxford, Franklin, Somerset', 'mill', 'millClose'],
       ].map(([t, k, a, c, m, cam], i) => `<article class="region" data-rise>
         <div class="region-frame">${view(m, cam)}</div>
-        <div class="region-text"><span class="num">0${i + 1}</span><h3 class="h2">${t}</h3>${cap(k)}<p class="body">${a}</p><p class="body region-c">${c}</p></div>
+        <div class="region-text"><h3 class="h2">${t}</h3>${cap(k)}<p class="body">${a}</p><p class="body region-c">${c}</p></div>
       </article>`).join('')}
     </section>`,
     marquee(['York', 'Cumberland', 'Sagadahoc', 'Lincoln', 'Knox', 'Waldo', 'Hancock', 'Washington']),
