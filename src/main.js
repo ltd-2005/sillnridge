@@ -416,8 +416,15 @@ function counters() {
 function darkSections() {
   const secs = [...document.querySelectorAll('[data-dark]')];
   const state = new Set();
+  let shiftTimer;
   const apply = () => {
     const dark = state.size > 0;
+    if (dark === root.classList.contains('is-dark')) return;
+    // While the page colours ease, hover colour transitions are switched off: otherwise
+    // every element with one restarts it on every frame of the shift.
+    root.classList.add('shifting');
+    clearTimeout(shiftTimer);
+    shiftTimer = setTimeout(() => root.classList.remove('shifting'), 1000);
     root.classList.toggle('is-dark', dark);
     if (views) { views.themeTarget = dark ? 1 : 0; views.dirty = true; }
   };
