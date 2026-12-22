@@ -17,12 +17,16 @@ if (reduced) root.classList.add('reduced');
 let lenis = null;
 if (!reduced) {
   lenis = new Lenis({ duration: 1.15, easing: (t) => 1 - Math.pow(1 - t, 4), smoothWheel: true });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((t) => lenis.raf(t * 1000));
+  lenis.on('scroll', (l) => { if (l.isScrolling !== 'native') ScrollTrigger.update(); });
+  // While Lenis glides, the browser's own scroll event would run ScrollTrigger a second time
+  // in the same frame: stop it before ScrollTrigger hears it.
+  document.addEventListener('scroll', (e) => { if (lenis.isScrolling === 'smooth') e.stopImmediatePropagation(); }, { capture: true, passive: true });
+  gsap.ticker.add((t) => lenis.raf(t * 1000), false, true);
   gsap.ticker.lagSmoothing(0);
 }
 const views = initViews();
 if (views) {
+  addEventListener('hero:ready', () => setTimeout(views.warm, 1200), { once: true });
   gsap.ticker.add(() => views.frame(performance.now()));
   const mark = () => { views.dirty = true; };
   if (lenis) lenis.on('scroll', mark);
@@ -436,12 +440,20 @@ function footerReveal() {
   const sheet = ftr.querySelector('[data-sheet]');
   if (FOOTER_PHOTO) {
     const ph = ftr.querySelector('.ftr-photo');
-    const img = new Image();
-    img.src = FOOTER_PHOTO;
-    img.decode().catch(() => {}).then(() => {
-      ph.style.backgroundImage = `url(${FOOTER_PHOTO})`;
-      ph.classList.add('has-photo');
-    });
+    // fetched when the footer is two screens away, so it never competes with the first screen
+    const near = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      near.disconnect();
+      const img = new Image();
+      img.src = FOOTER_PHOTO;
+      img.decode().catch(() => {}).then(() => {
+        ph.style.backgroundImage = `url(${FOOTER_PHOTO})`;
+        ph.classList.add('has-photo');
+      });
+    }, { rootMargin: '200% 0px' });
+    near.observe(ftr);
+    // the slow pan runs only while the footer is on screen
+    new IntersectionObserver((es) => es.forEach((e) => ph.classList.toggle('paused', !e.isIntersecting))).observe(ftr);
   }
   const tl = gsap.timeline({ scrollTrigger: { trigger: ftr, start: 'top bottom', end: 'bottom bottom', scrub: 0.6 } });
   tl.fromTo(sheet, { '--clip-y': '24%', '--clip-x': '30%', '--clip-r': '18px' }, { '--clip-y': '0%', '--clip-x': '0%', '--clip-r': '0px', ease: 'power2.inOut', duration: 1 }, 0)
@@ -493,3 +505,9 @@ function scrollbar() {
   bar.addEventListener('pointercancel', end);
 }
 scrollbar();
+
+// Media-only service worker: photos come from its cache on repeat visits
+// (GitHub Pages revalidates everything after 10 minutes). Never touches HTML/JS/CSS.
+if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost') && !/[?&]nosw/.test(location.search)) {
+  addEventListener('load', () => { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) {} }, { once: true });
+}

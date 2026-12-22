@@ -78,7 +78,7 @@ const PILL_SLOTS = ['gable', 'window', 'barn', 'light', 'steeple', 'mill'];
 export const pill = (k, n) => {
   const slot = `pill-${String(n).padStart(2, '0')}`;
   const ph = photoFor(slot);
-  const inner = ph ? `<img src="images/${ph.file}" alt="" loading="lazy" decoding="async">` : `<svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg>`;
+  const inner = ph ? `<img src="images/${ph.file}" alt="" width="360" height="203" loading="lazy" decoding="async">` : `<svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg>`;
   return `<span class="pill mq-item${ph ? ' has-photo' : ''}" data-slot="${slot}" aria-hidden="true">${inner}</span>`;
 };
 
@@ -143,6 +143,7 @@ export function page({ file, title, desc, body, bodyClass = '' }) {
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28V14L16 4l12 10v14z' fill='none' stroke='%230031f5' stroke-width='2'/%3E%3C/svg%3E">
 <style>html{background:#fcfcfc}.cover{position:fixed;inset:0;z-index:100;background:#121212;display:flex;align-items:center;justify-content:center}.cover-word{opacity:0}</style>
 <script>try{if(sessionStorage.getItem('sr-seen'))document.documentElement.classList.add('seen')}catch(e){}</script>
+<script type="speculationrules">{"prefetch":[{"source":"document","where":{"href_matches":"*.html"},"eagerness":"moderate"}]}</script>
 </head>
 <body class="${bodyClass}">
 <div class="cover" aria-hidden="true"><span class="cover-word">SILL&amp;RIDGE</span></div>
