@@ -242,11 +242,14 @@ export function initViews() {
   let readySent = false;
   let active = true; // something moved last frame
   sys.frame = (now) => {
+    const dt = Math.min(0.1, (now - (sys.lastNow ?? now)) / 1000);
+    sys.lastNow = now;
     // Idle: nothing scrolled, nothing drawing, no theme shift. Skip every layout read.
     if (!sys.dirty && !active && Math.abs(sys.theme - sys.themeTarget) <= 0.002) return;
     let animating = false;
     if (Math.abs(sys.theme - sys.themeTarget) > 0.002) {
-      sys.theme += (sys.themeTarget - sys.theme) * 0.06;
+      // time-based, so the lines finish turning with the page (0.9 s) at any frame rate
+      sys.theme += (sys.themeTarget - sys.theme) * (1 - Math.pow(0.02, dt / 0.9));
       sys.lineColor.copy(BLUE).lerp(NIGHT, sys.theme);
       sys.dirty = true;
     }
