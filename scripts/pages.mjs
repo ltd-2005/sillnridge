@@ -177,13 +177,13 @@ pages['index.html'] = {
     houseTypes('Seven kinds of<br>old building'),
     marquee(['Sills', 'Sash', 'Clapboard', 'Slate', 'Lime plaster', 'Chimneys', 'Timber frames', 'Cupolas']),
     sticky({
-      panel: true, dark: true, side: 'right', model: 'lighthouse', cam: 'lighthouse',
+      panel: true, dark: true, side: 'right', model: 'lighthouse', cam: 'lighthouseClimb',
       title: 'One studio,<br>start to finish',
       items: [
-        { icon: 'rule', t: 'Measured drawings', d: 'Every project starts with laser and tape. <b>We draw what is there before we decide what to change.</b>', cam: 'lighthouse' },
-        { icon: 'lime', t: 'Lime, timber and paint', d: 'We <strong>mix our own lime</strong> mortar and plaster and cut repairs from salvaged old-growth stock.', cam: 'lanternUp' },
-        { icon: 'ledger', t: 'Historic tax credits', d: 'We <strong>prepare the paperwork</strong> for the Maine Historic Preservation Commission and the National Park Service, and the drawings to back it.', cam: 'lighthouse' },
-        { icon: 'crew', t: 'Our own crews', d: 'Thirty-four joiners, masons and painters on staff. <b>No subcontracted shortcuts on the parts that matter.</b>', cam: 'lanternUp' },
+        { icon: 'rule', t: 'Measured drawings', d: 'Every project starts with laser and tape. <b>We draw what is there before we decide what to change.</b>' },
+        { icon: 'lime', t: 'Lime, timber and paint', d: 'We <strong>mix our own lime</strong> mortar and plaster and cut repairs from salvaged old-growth stock.' },
+        { icon: 'ledger', t: 'Historic tax credits', d: 'We <strong>prepare the paperwork</strong> for the Maine Historic Preservation Commission and the National Park Service, and the drawings to back it.' },
+        { icon: 'crew', t: 'Our own crews', d: 'Thirty-four joiners, masons and painters on staff. <b>No subcontracted shortcuts on the parts that matter.</b>' },
       ],
     }),
     stats([['412', 'Houses and buildings restored'], ['38', 'Years working in Maine'], ['16', 'Counties, Kittery to Eastport'], ['91%', 'Average original fabric kept']]),

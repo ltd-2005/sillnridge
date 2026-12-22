@@ -50,6 +50,13 @@ export const CAMS = {
     { p: 0, t: [3, 9, 2], r: 58, az: 30, el: 6 },
     { p: 1, t: [3, 13, 2], r: 48, az: 62, el: 14 },
   ],
+  // One slow climb over the whole "One studio" section: the full tower at the top
+  // of the section, the lantern filling the frame at the bottom. Two keys only,
+  // so the zoom never pauses or reverses between steps.
+  lighthouseClimb: [
+    { p: 0, t: [3, 9, 2], r: 58, az: 30, el: 6 },
+    { p: 1, t: [0, 19.5, 0], r: 17, az: 64, el: -4 },
+  ],
   lanternUp: [
     { p: 0, t: [0, 19, 0], r: 24, az: 20, el: -10 },
     { p: 1, t: [0, 19, 0], r: 20, az: 70, el: 0 },
