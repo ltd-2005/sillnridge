@@ -131,6 +131,7 @@ document.querySelectorAll('.acc-head').forEach((h) => {
 function start() {
   root.classList.add('ready-text');
   views?.reveal();
+  houseTypes();
   if (reduced) return;
   heroIntro();
   textReveals();
@@ -217,6 +218,26 @@ function stickySteps() {
         steps.forEach((s, k) => { if (s.getBoundingClientRect().top < mid) i = k; });
         set(i);
       },
+    });
+  });
+}
+
+function houseTypes() {
+  document.querySelectorAll('[data-types]').forEach((sec) => {
+    const btns = [...sec.querySelectorAll('.type')];
+    const view = sec.querySelector('.types-view [data-view]')?._view;
+    let timer;
+    const pick = (b) => {
+      btns.forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b); });
+      if (view) { view.setModel(b.dataset.model); view.setCam(b.dataset.cam); }
+      setTimeout(() => ScrollTrigger.refresh(), 650);
+    };
+    btns.forEach((b) => {
+      // a short hover intent, so sweeping the pointer across the list doesn't flick through every drawing
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = setTimeout(() => pick(b), 180); });
+      b.addEventListener('pointerleave', () => clearTimeout(timer));
+      b.addEventListener('click', () => { clearTimeout(timer); pick(b); });
+      b.addEventListener('focus', () => pick(b));
     });
   });
 }
