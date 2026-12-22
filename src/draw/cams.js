@@ -78,6 +78,11 @@ export const CAMS = {
     { p: 0, t: [-5.5, 9, 4.4], r: 18, az: -40, el: 4 },
     { p: 1, t: [-5.5, 11, 4.4], r: 15, az: 0, el: 14 },
   ],
+  // footer: the farm seen from high up, turning slowly (spin adds to az)
+  footer: [
+    { p: 0, t: [4, 0, -2], r: 92, az: -40, el: 46 },
+    { p: 1, t: [4, 0, -2], r: 70, az: -20, el: 34 },
+  ],
   // card thumbnails: static three-quarter views
   card: [
     { p: 0, t: [0, 5, 0], r: 50, az: 18, el: 14 },

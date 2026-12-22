@@ -35,8 +35,8 @@ export function decoy(label, kind = '') {
 
 export const cap = (t, cls = '') => `<p class="cap ${cls}"><i class="sq"></i>${t}</p>`;
 
-export function view(model, cam, { cls = '', fill = '', hero = false, progress = '' } = {}) {
-  return `<div class="view ${cls}" data-view data-model="${model}" data-cam="${cam}"${fill ? ` data-fill="${fill}"` : ''}${hero ? ' data-hero="1"' : ''}${progress ? ` data-progress="${progress}"` : ''} role="img" aria-label="Line drawing of a ${LABEL[model]}"></div>`;
+export function view(model, cam, { cls = '', hero = false, progress = '', spin = 0 } = {}) {
+  return `<div class="view ${cls}" data-view data-model="${model}" data-cam="${cam}"${spin ? ` data-spin="${spin}"` : ''}${hero ? ' data-hero="1"' : ''}${progress ? ` data-progress="${progress}"` : ''} role="img" aria-label="Line drawing of a ${LABEL[model]}"></div>`;
 }
 
 export const LABEL = {
@@ -71,11 +71,21 @@ const PILL = {
   mill: '<path d="M4 34V16h22v18M26 34V22h10v12M8 20h3v3H8zM14 20h3v3h-3zM20 20h3v3h-3zM8 27h3v3H8zM14 27h3v3h-3zM20 27h3v3h-3zM31 22V4h3v18"/>',
   window: '<path d="M12 4h16v30H12zM12 19h16M20 4v30M12 11.5h16M12 26.5h16M9 34h22"/>',
 };
-export const pill = (k) => `<span class="pill" aria-hidden="true"><svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg></span>`;
+// Photo pills: each slot has a stand-in line drawing until its photo is added to
+// PILL_PHOTOS (file in public/images/). Prompts: docs/image-prompts.md
+export const PILL_PHOTOS = {};
+const PILL_SLOTS = ['gable', 'window', 'barn', 'light', 'steeple', 'mill'];
+export const pill = (k, n) => {
+  const file = PILL_PHOTOS[n];
+  const inner = file ? `<img src="images/${file}" alt="" loading="lazy" decoding="async">` : `<svg viewBox="0 0 40 38"><g fill="none" stroke="currentColor" stroke-width="1.2">${PILL[k]}</g></svg>`;
+  return `<span class="pill mq-item${file ? ' has-photo' : ''}" data-slot="pill-${String(n).padStart(2, '0')}" aria-hidden="true">${inner}</span>`;
+};
 
-export function marquee(items, { reverse = false, size = '' } = {}) {
-  const kinds = Object.keys(PILL);
-  const row = items.map((w, i) => `<span class="mq-word">${w}</span>${pill(kinds[i % kinds.length])}`).join('');
+export function marquee(items, { reverse = false, size = '', offset = 0 } = {}) {
+  const row = items.map((w, i) => {
+    const n = ((i + offset) % PILL_SLOTS.length) + 1;
+    return `<span class="mq-word mq-item"><span>${w}</span></span>${pill(PILL_SLOTS[n - 1], n)}`;
+  }).join('');
   return `<section class="marquee ${size}" data-marquee${reverse ? ' data-reverse' : ''} aria-label="${items.join(', ')}"><div class="mq-track"><div class="mq-row">${row}</div><div class="mq-row" aria-hidden="true">${row}</div></div></section>`;
 }
 
@@ -96,23 +106,26 @@ export function header(active) {
 }
 
 export function footer() {
-  const col = (title, items) => `<div class="f-col" data-exit><p class="cap"><i class="sq"></i>${title}</p>${items.map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</div>`;
-  return `<footer class="ftr" data-footer>
-  <div class="f-top">
-    <div class="f-lede" data-exit>
-      <p class="f-big">Old houses, kept standing.</p>
-      ${btn('Book a survey', 'contact.html', 'btn-ink')}
+  const links = [['story.html', 'Studio'], ['method.html', 'Method'], ['work.html', 'Work'], ['project.html', 'Hale House'], ['services.html', 'Services'], ['preservation.html', 'Preservation'], ['journal.html', 'Journal'], ['regions.html', 'Regions'], ['drawings.html', 'Drawings'], ['careers.html', 'Careers'], ['contact.html', 'Contact']];
+  return `<footer class="ftr" data-footer data-dark>
+  <div class="ftr-sheet" data-sheet>
+    <div class="ftr-art">
+      <div class="ftr-photo" data-slot="footer-01" aria-hidden="true"></div>
+      ${view('farm', 'footer', { cls: 'ftr-view', spin: 2.2 })}
     </div>
-    ${col('Studio', [['story.html', 'Studio'], ['method.html', 'Method'], ['careers.html', 'Careers'], ['regions.html', 'Regions']])}
-    ${col('Work', [['work.html', 'Projects'], ['project.html', 'Hale House'], ['drawings.html', 'Drawings'], ['services.html', 'Services']])}
-    ${col('Read', [['journal.html', 'Journal'], ['journal-story.html', 'Field note'], ['preservation.html', 'Preservation'], ['contact.html', 'Contact']])}
+    <p class="ftr-word" aria-label="Sill and Ridge"><span class="fw fw-1">SILL&amp;</span><span class="fw fw-2">RIDGE</span></p>
+    <p class="ftr-line">Old houses, <b>kept standing</b>. Book a survey and we walk the whole building with you, cellar to ridge.</p>
+    <div class="ftr-cta">${btn('Book a survey', 'contact.html', 'btn-light')}</div>
+    <nav class="ftr-links" aria-label="Footer">${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}</nav>
+    <dl class="ftr-block">
+      <div><dt>Studio</dt><dd>14 Front Street, Bath, Maine 04530</dd></div>
+      <div><dt>Phone</dt><dd>(207) 555 0148</dd></div>
+      <div><dt>Sheet</dt><dd>13 of 13</dd></div>
+      <div><dt>Scale</dt><dd>1:100</dd></div>
+      <div><dt>Drawn</dt><dd>Sill &amp; Ridge, 2026</dd></div>
+      <div><dt>Note</dt><dd>A fictional studio</dd></div>
+    </dl>
   </div>
-  <div class="f-meta" data-exit>
-    <p class="cap">14 Front Street, Bath, Maine 04530</p>
-    <p class="cap">(207) 555 0148</p>
-    <p class="cap">&copy; 2026 Sill &amp; Ridge Restoration. A fictional studio.</p>
-  </div>
-  <p class="f-word" aria-hidden="true">SILL&amp;RIDGE</p>
 </footer>`;
 }
 
